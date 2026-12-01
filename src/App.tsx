@@ -38,6 +38,7 @@ import { EngineerSignatureModal } from './components/EngineerSignatureModal';
 import { AIAssistantModal } from './components/AIAssistantModal';
 import { LayerManagerPanel } from './components/LayerManagerPanel';
 
+import { Dialog } from './components/Dialog';
 import { PlanLibrary } from './components/PlanLibrary';
 import type { PlanLibrary as Library, SavedPlan } from './utils/githubPlans';
 import { PRIVATE_DRAFT_KEY } from './utils/privateSession';
@@ -45,7 +46,6 @@ const AUTOSAVE_STORAGE_KEY = PRIVATE_DRAFT_KEY;
 const MAX_HISTORY = 60;
 
 interface ProjectSnapshot {
-  cloudEntry?: SavedPlan;
   structures: CadStructure[];
   cameras: CameraDevice[];
   audioAlarms: AudioAlarmDevice[];
@@ -115,6 +115,8 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
 
   const [cloudEntry, setCloudEntry] = useState<SavedPlan | undefined>(initialSavedData && !initialSavedData.recoveryError ? initialSavedData.cloudEntry : undefined);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const [documentVersion, setDocumentVersion] = useState(0);
   const [activeTool, setActiveTool] = useState<ActiveTool>('select');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -236,7 +238,6 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
   const [canRedo, setCanRedo] = useState(false);
 
   const getCurrentSnapshot = useCallback((): ProjectSnapshot => ({
-    cloudEntry,
     structures: JSON.parse(JSON.stringify(structures)),
     cameras: JSON.parse(JSON.stringify(cameras)),
     audioAlarms: JSON.parse(JSON.stringify(audioAlarms)),
@@ -257,7 +258,7 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
     annotations,
     metadata,
     cadBackgroundImageUrl,
-    rawImageSrc, filterSettings, theme, cloudEntry
+    rawImageSrc, filterSettings, theme
   ]);
 
   const areSnapshotsEqual = (a: ProjectSnapshot, b: ProjectSnapshot): boolean => {
@@ -337,7 +338,6 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
     isApplyingHistoryRef.current = true;
     lastCommittedSnapshotRef.current = previous;
 
-    setCloudEntry(previous.cloudEntry);
     setStructures(previous.structures || []);
     setCameras(previous.cameras || []);
     setAudioAlarms(previous.audioAlarms || []);
@@ -370,7 +370,6 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
     isApplyingHistoryRef.current = true;
     lastCommittedSnapshotRef.current = next;
 
-    setCloudEntry(next.cloudEntry);
     setStructures(next.structures || []);
     setCameras(next.cameras || []);
     setAudioAlarms(next.audioAlarms || []);
@@ -575,11 +574,15 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
     URL.revokeObjectURL(url);
   };
 
-  // Load project file from file object (.cadmap or .json)
-  const loadProjectData = useCallback((input: unknown, entry?: SavedPlan) => {
-    const data = validateProject(input);
-    if (!window.confirm('Se abrirá otro proyecto y se reemplazará el plano actual. ¿Guardaste tu trabajo en Mis planos o descargaste una copia?')) return false;
-    commitSnapshot();
+  const applyProjectData = useCallback((data: ReturnType<typeof validateProject>, entry?: SavedPlan) => {
+    pastRef.current = [];
+    futureRef.current = [];
+    lastCommittedSnapshotRef.current = null;
+    isInteractingRef.current = false;
+    setCanUndo(false);
+    setCanRedo(false);
+    setDocumentVersion(version => version + 1);
+    setActiveTool('select');
     setCloudEntry(entry);
     setMetadata(cleanSampleIdentity({ ...DEFAULT_METADATA, ...data.metadata }));
     setStructures(data.structures || []); setCameras(data.cameras || []);
@@ -592,10 +595,16 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
     setFilterSettings({ ...DEFAULT_FILTER_SETTINGS, ...data.filterSettings });
     setCadBackgroundImageUrl(data.cadBackgroundImageUrl || data.rawImageSrc || null);
     setRawImageSrc(data.rawImageSrc || (data.theme === 'original' ? data.cadBackgroundImageUrl : null) || null); setSelectedId(null);
+  }, []);
+
+  const loadProjectData = useCallback((input: unknown, entry?: SavedPlan) => {
+    const data = validateProject(input);
+    if (!window.confirm('Se abrirá otro proyecto y se reemplazará el plano actual. ¿Guardaste tu trabajo en Mis planos o descargaste una copia?')) return false;
+    applyProjectData(data, entry);
     hasSavedWorkRef.current = true;
     setNotice('Proyecto abierto. Guarda los cambios en Mis planos para acceder a ellos desde otro computador.');
     return true;
-  }, [commitSnapshot]);
+  }, [applyProjectData]);
 
   const readProjectFile = (file: File) => {
     if (file.size > 40 * 1024 * 1024) { setNotice('El archivo supera 40 MB. Usa una copia con imágenes reducidas.'); return; }
@@ -629,36 +638,26 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
     reader.readAsDataURL(file);
   };
 
-  // Start a new clean project
-  const handleNewProject = () => {
-    const hasWork =
-      Boolean(rawImageSrc) ||
-      structures.length > 0 ||
-      cameras.length > 0 ||
-      audioAlarms.length > 0 || antennas.length > 0 || fences.length > 0 || wiring.length > 0 || annotations.length > 0;
-
-    if (hasWork) {
-      const confirmReset = window.confirm(
-        '¿Deseas iniciar un nuevo proyecto? Se limpiará el plano actual. (Asegúrate de descargar tu archivo .cadmap antes si deseas conservarlo).'
-      );
-      if (!confirmReset) return;
-    }
-
-    commitSnapshot();
+  const startNewPlan = () => {
     try { sessionStorage.removeItem(AUTOSAVE_STORAGE_KEY); } catch {}
-    setCloudEntry(undefined);
-    setMetadata({ ...DEFAULT_METADATA });
-    setRawImageSrc(null);
-    setCadBackgroundImageUrl(null);
-    setStructures([]);
-    setCameras([]);
-    setAudioAlarms([]);
-    setAntennas([]);
-    setFences([]);
-    setWiring([]);
-    setAnnotations([]);
-    setSelectedId(null);
+    hasSavedWorkRef.current = false;
+    applyProjectData({ metadata: DEFAULT_METADATA });
+    setDroppedImage(null);
+    setIsSidePanelOpen(false);
+    setIsLayersOpen(false);
+    setWorkspaceView(view => ({ ...view, focusMode: false }));
     setAutosaveStatus('idle');
+    setNotice('');
+    setNewPlanOpen(false);
+  };
+
+  const handleNewProject = () => {
+    const hasWork = cloudEntry || rawImageSrc || cadBackgroundImageUrl ||
+      [structures, cameras, audioAlarms, antennas, fences, wiring, annotations].some(items => items.length > 0) ||
+      JSON.stringify(metadata) !== JSON.stringify(DEFAULT_METADATA);
+    setLibraryOpen(false);
+    if (hasWork) setNewPlanOpen(true);
+    else startNewPlan();
   };
 
   const updateGlosa = (kind: EquipmentKind, id: string, glosa: string) => {
@@ -733,7 +732,15 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
         <span>{cloudEntry ? `Último guardado: ${new Date(cloudEntry.updatedAt).toLocaleString('es-CL')} · ${cloudEntry.name}` : 'Sin guardar en Mis planos'}</span>
       </div>
       {notice && <div role="status" className="px-3 py-2 bg-amber-50 text-amber-950 text-sm flex items-center gap-3 shrink-0"><span className="flex-1">{notice}</span><button aria-label="Cerrar aviso" onClick={() => setNotice('')} className="underline">Cerrar</button></div>}
-      {libraryOpen && <PlanLibrary library={library} current={cloudEntry} getDocument={getProjectData} onSaved={setCloudEntry} onOpen={loadProjectData} onClose={() => setLibraryOpen(false)} onAccessLost={onAccessLost} onRecoverLegacy={() => {
+      {newPlanOpen && <Dialog title="Nuevo plano" onClose={() => setNewPlanOpen(false)}>
+        <p className="text-sm text-slate-700">Se abrirá una lámina en blanco. Si quieres conservar los cambios del plano actual, guárdalos en Mis planos antes de continuar.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button type="button" className="action-button" onClick={() => { setNewPlanOpen(false); setLibraryOpen(true); }}>Ir a Mis planos</button>
+          <button type="button" className="action-button" onClick={() => setNewPlanOpen(false)}>Cancelar</button>
+          <button type="button" className="action-button primary" onClick={startNewPlan}>Crear plano en blanco</button>
+        </div>
+      </Dialog>}
+      {libraryOpen && <PlanLibrary onNewPlan={handleNewProject} library={library} current={cloudEntry} getDocument={getProjectData} onSaved={setCloudEntry} onOpen={loadProjectData} onClose={() => setLibraryOpen(false)} onAccessLost={onAccessLost} onRecoverLegacy={() => {
         try { const raw = localStorage.getItem('cad_project_autosave_v2'); if (!raw) { setNotice('No hay un respaldo local de la versión anterior en este navegador.'); return; } loadProjectData(JSON.parse(raw)); }
         catch { setNotice('No se pudo recuperar el respaldo anterior. Sus datos se conservan sin cambios.'); }
       }}/>}
@@ -756,6 +763,7 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
 
         {/* Editor de Lienzo CAD */}
         <CanvasEditor
+          key={documentVersion}
           readOnly={workspaceView.focusMode}
           showHelp={workspaceView.showHelp && !workspaceView.focusMode}
           onHideHelp={() => setWorkspaceView(view => ({...view,showHelp:false}))}
@@ -855,6 +863,7 @@ export default function App({ library, onSignOut, onAccessLost }: { library: Lib
         />
 
         <div style={{display: !workspaceView.focusMode && isSidePanelOpen ? 'contents' : 'none'}}><EngineeringSidePanel
+          key={documentVersion}
           cameras={cameras}
           antennas={antennas}
           audioAlarms={audioAlarms}

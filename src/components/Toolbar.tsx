@@ -3,7 +3,7 @@ import type { WorkspaceView } from '../utils/workspace';
 import { GRID_STEPS } from '../utils/placement';
 import type { CadTheme } from '../types/cad';
 import { AssurLogo } from './AssurLogo';
-import { Save, FolderOpen, Upload, Undo2, Redo2, FileDown, FileText, ChevronDown, Ruler, PanelRight, Maximize2, Minimize2, X } from 'lucide-react';
+import { Save, FolderOpen, Upload, Undo2, Redo2, FileDown, FileText, ChevronDown, Ruler, PanelRight, Maximize2, Minimize2, X, FilePlus2 } from 'lucide-react';
 interface ToolbarProps {
   workspaceView: WorkspaceView; setWorkspaceView: React.Dispatch<React.SetStateAction<WorkspaceView>>;
   onToggleFocusMode: () => void; onToggleTitleBlock: () => void; isTitleBlockOpen: boolean;
@@ -14,7 +14,7 @@ interface ToolbarProps {
   gridSize: number; setGridSize: (value: number) => void;
   theme: CadTheme; setTheme: (value: CadTheme) => void;
   onOpenConvertModal: () => void; onOpenPdfExport: () => void;
-  onSaveProjectJson: () => void; onLoadProjectJson: () => void; onNewProject?: () => void;
+  onSaveProjectJson: () => void; onLoadProjectJson: () => void; onNewProject: () => void;
   onUndo?: () => void; onRedo?: () => void; canUndo?: boolean; canRedo?: boolean;
   northAngle?: number; onChangeNorthAngle?: (value: number) => void;
   hasPlanImage?: boolean; autosaveStatus?: 'saved' | 'saving' | 'idle' | 'partial' | 'error';
@@ -39,6 +39,7 @@ export const Toolbar: React.FC<ToolbarProps> = p => {
       <div className="flex items-center gap-2 mr-2"><AssurLogo className="w-7 h-7"/><span className="font-bold text-sm hidden sm:inline">ASSUR CHILE</span></div>
       <button className="action-button primary" onClick={p.onOpenLibrary}><FolderOpen size={16}/>Mis planos</button>
       <button className="action-button" onClick={p.onOpenConvertModal}><Upload size={16}/>{p.hasPlanImage ? 'Imagen / filtros' : 'Cargar plano'}</button>
+      <button className="action-button" onClick={p.onNewProject}><FilePlus2 size={16}/>Nuevo plano</button>
       <button className="action-button" onClick={p.onLoadProjectJson}><FolderOpen size={16}/>Abrir</button>
       <button className="action-button" onClick={p.onSaveProjectJson} title="Descargar copia editable .cadmap"><Save size={16}/>Guardar copia</button>
       <div className="flex gap-1">
@@ -69,7 +70,6 @@ export const Toolbar: React.FC<ToolbarProps> = p => {
           <label className="block">Norte: {Math.round(p.northAngle || 0)}°<input aria-label="Orientación del norte" className="w-full" type="range" min="0" max="359" value={p.northAngle || 0} onChange={e=>p.onChangeNorthAngle?.(Number(e.target.value))}/></label>
           <button className="action-button w-full" onClick={()=>{p.onCalibrate();setViewOpen(false);}}><Ruler size={16}/>{p.calibrated ? 'Recalibrar distancia' : 'Calibrar distancia'}</button>
           <button className="action-button w-full" onClick={()=>{p.onOpenAiAssistant();setViewOpen(false);}}>Resumen técnico</button>
-          <button className="action-button w-full text-red-700" onClick={()=>{p.onNewProject?.();setViewOpen(false);}}>Nuevo proyecto</button>
           <button className="action-button w-full" onClick={p.onSignOut}>Cerrar sesión</button>
         </div>}
       </div>

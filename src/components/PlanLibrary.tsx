@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Dialog } from './Dialog';
 import { PlanAccessError, type PlanLibrary as Library, type SavedPlan } from '../utils/githubPlans';
 
-export function PlanLibrary({ library, current, getDocument, onSaved, onOpen, onClose, onAccessLost, onRecoverLegacy }: {
+export function PlanLibrary({ library, current, getDocument, onSaved, onOpen, onClose, onAccessLost, onRecoverLegacy, onNewPlan }: {
   library: Library; current?: SavedPlan; getDocument: () => any;
   onSaved: (entry: SavedPlan) => void; onOpen: (document: any, entry: SavedPlan) => boolean;
+  onNewPlan: () => void;
   onClose: () => void; onAccessLost: () => void; onRecoverLegacy: () => void;
 }) {
   const [plans, setPlans] = useState<SavedPlan[]>([]);
@@ -32,7 +33,10 @@ export function PlanLibrary({ library, current, getDocument, onSaved, onOpen, on
   const visible = plans.filter(p => p.archived === archived && (!folderFilter || p.folder === folderFilter) && `${p.name} ${p.client} ${p.folder}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const folders = [...new Set(plans.filter(p => p.archived === archived).map(p => p.folder))].sort((a,b)=>a.localeCompare(b,'es'));
   return <Dialog title="Mis planos" onClose={() => { if (!busy) onClose(); }} wide>
-    <p className="text-sm text-slate-600 mb-5">Biblioteca privada en GitHub. Los cambios se sincronizan al pulsar Guardar; la copia de trabajo del navegador es temporal.</p>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-slate-600">{current ? <>Plano abierto: <strong>{current.name}</strong></> : 'El plano actual se guardará como un plano nuevo.'}</p>
+      <button type="button" className="action-button" disabled={busy} onClick={onNewPlan}>Nuevo plano en blanco</button>
+    </div>
     <form className="flex flex-wrap gap-3 items-end pb-5 border-b border-stone-200" onSubmit={e=>{e.preventDefault();void save(false);}}>
       <label className="text-sm font-medium flex-1 min-w-52">Nombre del plano<input className="form-control" value={name} maxLength={160} required onChange={e=>setName(e.target.value)} disabled={busy}/></label>
       <label className="text-sm font-medium w-52">Guardar en carpeta<input className="form-control" list="plan-folders" value={folder} maxLength={80} onChange={e=>setFolder(e.target.value)} disabled={busy}/><datalist id="plan-folders">{folders.map(f=><option key={f} value={f}/>)}</datalist></label>

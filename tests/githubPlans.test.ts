@@ -51,6 +51,18 @@ test('save and open preserve the full editable plan; catalog and file commit tog
   const loaded=await library.open(saved);assert.deepEqual(loaded.document,example);
   assert.equal((await library.list())[0].revision,saved.revision);
 });
+test('saving a new plan with the same name leaves the original intact', async () => {
+  const mock = fakeGitHub();
+  const library = new GitHubPlanLibrary('test', mock.request);
+  const original = await library.save(example, 'Proyecto', 'General');
+  const blank = { ...example, cameras: [], fences: [] };
+  const created = await library.save(blank, 'Proyecto', 'General');
+
+  assert.notEqual(created.id, original.id);
+  assert.equal((await library.list()).length, 2);
+  assert.deepEqual((await library.open(original)).document, example);
+  assert.deepEqual((await library.open(created)).document, blank);
+});
 test('stale saves and archives do not overwrite a more recent version',async()=>{
   const mock=fakeGitHub(),library=new GitHubPlanLibrary('test',mock.request);
   const first=await library.save(example,'Plano','General');
