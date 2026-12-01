@@ -21,6 +21,7 @@ import { fitNotes, getNoteRuns } from '../utils/notes';
 import { drawFittedText } from '../utils/canvasText';
 import { nextLabel, distanceLabel } from '../utils/project';
 import { GRID_STEPS, placePlanPoint, visibleGridStep } from '../utils/placement';
+import { equipmentLabelWidth, LABEL_FONT, labelContains } from '../utils/labelGeometry';
 import { drawFenceLabel, fenceLabelLayout, fenceLabelAnchor, drawFencePath, fenceProfile, fenceTypeForTool, isElectricFenceTool } from '../utils/fences';
 import { buildDynamicSymbology, DynamicSymbologyRow } from '../utils/symbology';
 import {
@@ -176,7 +177,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
   const [startPan, setStartPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const [isDraggingItem, setIsDraggingItem] = useState(false);
-  const [isDraggingLabel, setIsDraggingLabel] = useState(false);
+  const [draggingLabel, setDraggingLabel] = useState<{ id: string; type: 'camera-label' | 'audio-label' | 'antenna-label' | 'fence-label' } | null>(null);
   const [isRotatingItem, setIsRotatingItem] = useState(false);
   const [isRotatingNorth, setIsRotatingNorth] = useState(false);
   const [draggingVertex, setDraggingVertex] = useState<{
@@ -940,15 +941,16 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
         offX: number,
         offY: number,
         labelText: string,
-        isSelected: boolean
+        isSelected: boolean,
+        degrees = 0
       ) => {
         if (!layers.labels) return;
         const boxX = devX + offX;
         const boxY = devY + offY;
 
-        ctx.font = 'bold 11px "JetBrains Mono", monospace';
-        const textMetrics = ctx.measureText(labelText);
-        const boxW = Math.max(46, textMetrics.width + 14);
+        ctx.save();
+        const boxW = equipmentLabelWidth(ctx, labelText);
+        ctx.font = LABEL_FONT;
         const boxH = 20;
 
         ctx.strokeStyle = '#0f172a';
@@ -963,16 +965,19 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
         ctx.arc(devX, devY, 2.2, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.translate(boxX, boxY);
+        ctx.rotate(degrees * Math.PI / 180);
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = isSelected ? '#0284c7' : '#1e293b';
         ctx.lineWidth = isSelected ? 2 : 1.1;
-        ctx.fillRect(boxX - boxW / 2, boxY - boxH / 2, boxW, boxH);
-        ctx.strokeRect(boxX - boxW / 2, boxY - boxH / 2, boxW, boxH);
+        ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+        ctx.strokeRect(-boxW / 2, -boxH / 2, boxW, boxH);
 
         ctx.fillStyle = '#0f172a';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, boxX, boxY + 0.5);
+        ctx.fillText(labelText, 0, 0.5);
+        ctx.restore();
       };
 
       // 8. Draw Antennas
@@ -1003,7 +1008,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
             ant.labelOffsetX ?? -38,
             ant.labelOffsetY ?? -28,
             ant.label,
-            isSelected
+            isSelected,
+            ant.labelRotation
           );
 
           ctx.save();
@@ -1033,7 +1039,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
             dev.labelOffsetX ?? 38,
             dev.labelOffsetY ?? -30,
             dev.label,
-            isSelected
+            isSelected,
+            dev.labelRotation
           );
 
           ctx.save();
@@ -1158,7 +1165,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           cam.labelOffsetX ?? defaultOffX,
           cam.labelOffsetY ?? defaultOffY,
           cam.label,
-          isSelected
+          isSelected,
+          cam.labelRotation
         );
 
         ctx.save();
@@ -1798,18 +1806,32 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
   // Hit-test devices, callout labels, and editable CAD structures
   const findItemAt = (worldPt: FencePoint) => {
-    if (!locks.cameras && layers.labels) {
-      for (const cam of cameras) {
-        const isNueva = cam.status === 'nueva';
-        if (isNueva && !layers.camerasNew) continue;
-        if (!isNueva && !layers.camerasExisting) continue;
-        const rad = (cam.rotation * Math.PI) / 180;
-        const offX = cam.labelOffsetX ?? Math.round(-Math.cos(rad) * 44);
-        const offY = cam.labelOffsetY ?? Math.round(-Math.sin(rad) * 44 - 12);
-        const lx = cam.x + offX;
-        const ly = cam.y + offY;
-        if (Math.abs(worldPt.x - lx) <= 28 && Math.abs(worldPt.y - ly) <= 13) {
-          return { type: 'camera-label', id: cam.id, lx, ly };
+    const labelCtx = canvasRef.current?.getContext('2d');
+    if (layers.labels && labelCtx) {
+      const hit = (device: CameraDevice | AudioAlarmDevice | NetworkAntenna, defaultX: number, defaultY: number) => {
+        const x = device.x + (device.labelOffsetX ?? defaultX);
+        const y = device.y + (device.labelOffsetY ?? defaultY);
+        const width = equipmentLabelWidth(labelCtx, device.label);
+        return labelContains(worldPt, { x, y, width, height: 20 }, device.labelRotation) ? { lx: x, ly: y } : null;
+      };
+      if (!locks.cameras) for (const cam of cameras) {
+        if (!(cam.status === 'nueva' ? layers.camerasNew : layers.camerasExisting)) continue;
+        const rad = cam.rotation * Math.PI / 180;
+        const box = hit(cam, Math.round(-Math.cos(rad) * 44), Math.round(-Math.sin(rad) * 44 - 12));
+        if (box) return { type: 'camera-label' as const, id: cam.id, ...box };
+      }
+      if (layers.audioAlarms && !locks.audioAlarms) for (const device of audioAlarms) {
+        const box = hit(device, 38, -30);
+        if (box) return { type: 'audio-label' as const, id: device.id, ...box };
+      }
+      if (layers.antennas && !locks.antennas) for (const antenna of antennas) {
+        const box = hit(antenna, -38, -28);
+        if (box) return { type: 'antenna-label' as const, id: antenna.id, ...box };
+      }
+      if (layers.electricFences && !locks.electricFences) for (const fence of fences) {
+        const box = fenceLabelLayout(labelCtx, fence);
+        if (box && labelContains(worldPt, box, fence.labelRotation)) {
+          return { type: 'fence-label' as const, id: fence.id, lx: box.x, ly: box.y };
         }
       }
     }
@@ -1827,13 +1849,6 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
     if (layers.audioAlarms && !locks.audioAlarms) {
       for (const dev of audioAlarms) {
-        const offX = dev.labelOffsetX ?? 38;
-        const offY = dev.labelOffsetY ?? -30;
-        const lx = dev.x + offX;
-        const ly = dev.y + offY;
-        if (layers.labels && Math.abs(worldPt.x - lx) <= 28 && Math.abs(worldPt.y - ly) <= 13) {
-          return { type: 'audio-label', id: dev.id, lx, ly };
-        }
         if (Math.hypot(dev.x - worldPt.x, dev.y - worldPt.y) <= 22) {
           return { type: 'audio', id: dev.id };
         }
@@ -1856,14 +1871,6 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
       }
     }
 
-    if (layers.electricFences && !locks.electricFences && layers.labels) {
-      const labelCtx=canvasRef.current?.getContext('2d');
-      if(labelCtx)for(const fence of fences) {
-        const box=fenceLabelLayout(labelCtx,fence);
-        if(box&&Math.abs(worldPt.x-box.x)<=box.width/2+4&&Math.abs(worldPt.y-box.y)<=box.height/2+4)
-          return {type:'fence-label',id:fence.id,lx:box.x,ly:box.y};
-      }
-    }
     if (layers.electricFences && !locks.electricFences) {
       for (const fence of fences) {
         for (let i = 0; i < fence.points.length - 1; i++) {
@@ -2213,12 +2220,14 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
         const found = findItemAt(rawWorldPt);
         if (found) {
-          setSelectedId(found.id);
-          if (found.type === 'camera-label' || found.type === 'audio-label' || found.type === 'fence-label') {
+          if ('lx' in found && found.lx !== undefined && found.ly !== undefined) {
             onInteractionStart?.();
-            setIsDraggingLabel(true);
-            setDragOffset({ x: rawWorldPt.x - (found.lx || 0), y: rawWorldPt.y - (found.ly || 0) });
-          } else if (found.type === 'structure') {
+            setDraggingLabel({ id: found.id, type: found.type });
+            setDragOffset({ x: rawWorldPt.x - found.lx, y: rawWorldPt.y - found.ly });
+            return;
+          }
+          setSelectedId(found.id);
+          if (found.type === 'structure') {
             const st = structures.find(s => s.id === found.id);
             if (st) {
               onInteractionStart?.();
@@ -2353,36 +2362,25 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
       return;
     }
 
-    if (isDraggingLabel && selectedId) {
-      const targetLX = rawWorldPt.x - dragOffset.x;
-      const targetLY = rawWorldPt.y - dragOffset.y;
-      setFences(prev=>prev.map(f=> {
-        if(f.id!==selectedId)return f;
-        const anchor=fenceLabelAnchor(f.points);if(!anchor)return f;
-        return {...f,labelOffsetX:Math.round(targetLX-anchor.x),labelOffsetY:Math.round(targetLY-anchor.y)};
-      }));
-      setCameras(prev =>
-        prev.map(c =>
-          c.id === selectedId
-            ? {
-                ...c,
-                labelOffsetX: Math.round(targetLX - c.x),
-                labelOffsetY: Math.round(targetLY - c.y)
-              }
-            : c
-        )
-      );
-      setAudioAlarms(prev =>
-        prev.map(a =>
-          a.id === selectedId
-            ? {
-                ...a,
-                labelOffsetX: Math.round(targetLX - a.x),
-                labelOffsetY: Math.round(targetLY - a.y)
-              }
-            : a
-        )
-      );
+    if (draggingLabel) {
+      const { id, type } = draggingLabel;
+      const offsets = (anchor: FencePoint) => ({
+        labelOffsetX: Math.round(rawWorldPt.x - dragOffset.x - anchor.x),
+        labelOffsetY: Math.round(rawWorldPt.y - dragOffset.y - anchor.y)
+      });
+      if (type === 'fence-label') {
+        setFences(items => items.map(fence => {
+          if (fence.id !== id) return fence;
+          const anchor = fenceLabelAnchor(fence.points);
+          return anchor ? { ...fence, ...offsets(anchor) } : fence;
+        }));
+      } else {
+        const move = <T extends FencePoint & { id: string },>(items: T[]) =>
+          items.map(item => item.id === id ? { ...item, ...offsets(item) } : item);
+        if (type === 'camera-label') setCameras(move);
+        if (type === 'audio-label') setAudioAlarms(move);
+        if (type === 'antenna-label') setAntennas(move);
+      }
       return;
     }
 
@@ -2412,7 +2410,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
   const handleMouseUp = () => {
     const hadInteraction =
       isDraggingItem ||
-      isDraggingLabel ||
+      Boolean(draggingLabel) ||
       isRotatingItem ||
       isRotatingNorth ||
       Boolean(draggingVertex) ||
@@ -2420,7 +2418,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
     setIsPanning(false);
     setIsDraggingItem(false);
-    setIsDraggingLabel(false);
+    if (draggingLabel) setSelectedId(draggingLabel.id);
+    setDraggingLabel(null);
     setIsRotatingItem(false);
     setIsRotatingNorth(false);
     setDraggingVertex(null);

@@ -74,10 +74,11 @@ export function drawFenceLabel(ctx:CanvasRenderingContext2D,fence:ElectricFence,
   ctx.save();ctx.strokeStyle=fence.color||fenceProfile(fence.mountingType).color;ctx.lineWidth=1.2;
   ctx.beginPath();ctx.moveTo(box.anchor.x,box.anchor.y);ctx.lineTo(box.x,box.y);ctx.stroke();
   ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(box.anchor.x,box.anchor.y,2.2,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#fff';ctx.fillRect(box.x-box.width/2,box.y-box.height/2,box.width,box.height);
+  ctx.translate(box.x,box.y);ctx.rotate((fence.labelRotation??0)*Math.PI/180);
+  ctx.fillStyle='#fff';ctx.fillRect(-box.width/2,-box.height/2,box.width,box.height);
   ctx.strokeStyle=selected?'#0284c7':fence.color||'#334155';ctx.lineWidth=selected?2:1.1;
-  ctx.strokeRect(box.x-box.width/2,box.y-box.height/2,box.width,box.height);
+  ctx.strokeRect(-box.width/2,-box.height/2,box.width,box.height);
   ctx.fillStyle='#0f172a';ctx.font=`bold ${box.fontSize}px "JetBrains Mono", monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
-  box.lines.forEach((line,i)=>ctx.fillText(line,box.x,box.y+(i-(box.lines.length-1)/2)*box.lineHeight));
+  box.lines.forEach((line,i)=>ctx.fillText(line,0,(i-(box.lines.length-1)/2)*box.lineHeight));
   ctx.restore();
 }

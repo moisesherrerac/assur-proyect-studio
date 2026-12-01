@@ -96,6 +96,16 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   const currentWire = wiring.find(w => w.id === selectedId);
   const currentAnn = annotations.find(a => a.id === selectedId);
 
+  const selectedLabel = currentCam ?? currentAnt ?? currentAud ?? currentFence;
+  const updateLabel = (changes: { labelRotation?: number; labelOffsetX?: number; labelOffsetY?: number }) => {
+    const update = <T extends { id: string },>(items: T[]) =>
+      items.map(item => item.id === selectedId ? { ...item, ...changes } : item);
+    if (currentCam) setCameras(update);
+    if (currentAnt) setAntennas(update);
+    if (currentAud) setAudioAlarms(update);
+    if (currentFence) setFences(update);
+  };
+
   if (
     !currentStruct &&
     !currentCam &&
@@ -182,6 +192,30 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
       </div>
 
       <div className="p-4 space-y-4 text-xs">
+        {selectedLabel && (
+          <fieldset className="space-y-2 border-b border-stone-200 pb-3">
+            <legend className="font-semibold text-slate-800">Etiqueta en el plano</legend>
+            <p className="text-slate-600">Con Puntero, arrastra el recuadro para separarlo. La línea sigue unida al elemento.</p>
+            <label className="block">
+              Giro de la etiqueta (°)
+              <input
+                className="form-control"
+                type="number"
+                min={-180}
+                max={180}
+                step={1}
+                value={selectedLabel.labelRotation ?? 0}
+                onChange={event => {
+                  const angle = Number(event.target.value);
+                  if (Number.isFinite(angle)) updateLabel({ labelRotation: Math.max(-180, Math.min(180, angle)) });
+                }}
+              />
+            </label>
+            <button type="button" className="action-button" onClick={() => updateLabel({ labelOffsetX: undefined, labelOffsetY: undefined, labelRotation: 0 })}>
+              Restablecer etiqueta
+            </button>
+          </fieldset>
+        )}
         {/* ============================================================
             EDITABLE CAD FLOOR PLAN STRUCTURE / PERIMETER INSPECTOR
            ============================================================ */}
@@ -770,8 +804,6 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               <label className="block text-xs font-semibold text-slate-700">Tamaño del texto · {currentFence.labelFontSize??11}
                 <input type="range" className="block w-full mt-3 accent-sky-600" min="10" max="24" step="1" value={currentFence.labelFontSize??11} disabled={currentFence.showLabel===false} onChange={e=>updateFence({labelFontSize:Number(e.target.value)})}/>
               </label>
-              <p className="text-xs text-slate-500">Arrastra la etiqueta con Puntero para ubicarla.</p>
-              <button type="button" className="action-button w-full" onClick={()=>updateFence({labelOffsetX:40,labelOffsetY:-36})}>Restablecer posición del texto</button>
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-700 pt-3 border-t border-stone-200">
               <input type="checkbox" checked={currentFence.showWarningSigns!==false} onChange={e=>updateFence({showWarningSigns:e.target.checked})}/>Mostrar avisos eléctricos

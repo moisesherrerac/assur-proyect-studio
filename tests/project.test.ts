@@ -189,3 +189,14 @@ test('a polygon needs three points and a fence or route needs two', async () => 
   assert.equal(minimumVertices('electric-fence-madera'),2);
   assert.equal(minimumVertices('wiring-conduit'),2);
 });
+
+test('rotated callouts match the visible label and preserve the angle in saved plans', async () => {
+  const { labelContains } = await import('../src/utils/labelGeometry');
+  const box = { x: 100, y: 100, width: 80, height: 20 };
+  assert.equal(labelContains({ x: 100, y: 135 }, box, 90), true);
+  assert.equal(labelContains({ x: 135, y: 100 }, box, 90), false);
+  const camera = { ...example.cameras[0], labelRotation: -45, labelOffsetX: 150, labelOffsetY: 60 };
+  const document = { ...example, cameras: [camera] };
+  assert.deepEqual(validateProject(JSON.parse(JSON.stringify(document))).cameras[0], camera);
+  assert.throws(() => validateProject({ ...document, cameras: [{ ...camera, labelRotation: '45' }] }));
+});

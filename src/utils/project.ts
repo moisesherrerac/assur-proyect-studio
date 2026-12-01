@@ -48,7 +48,7 @@ export function validateProject(value: unknown): any {
       if (key === 'fences' && item.mountingType !== undefined && !['madera','metal','muro'].includes(item.mountingType)) fail();
       if (key === 'wiring' && !['conduit-emt','conduit-pvc','utp-cat6','fibra-optica','energia-ac'].includes(item.wireType)) fail();
       if (item.status !== undefined && !['nueva','existente','reubicar','baja'].includes(item.status)) fail();
-      for (const k of ['rotation', 'range', 'fovAngle', 'beamWidth', 'strokeWidth', 'fillOpacity', 'fontSize', 'labelOffsetX', 'labelOffsetY']) {
+      for (const k of ['rotation', 'range', 'fovAngle', 'beamWidth', 'strokeWidth', 'fillOpacity', 'fontSize', 'labelOffsetX', 'labelOffsetY', 'labelRotation']) {
         if (item[k] !== undefined && !finite(item[k])) fail();
       }
       for (const k of ['glosa', 'notes', 'color', 'frequency', 'resolution', 'model', 'categoryLabel']) {

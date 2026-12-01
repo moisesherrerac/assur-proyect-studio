@@ -26,6 +26,7 @@ export interface CameraDevice {
   label: string; // e.g. "CN-01", "CE-01", "PTZ-01"
   labelOffsetX?: number; // offset for MLEADER callout box
   labelOffsetY?: number;
+  labelRotation?: number; // label angle in degrees, independent of the equipment
   status: CameraStatus; // "nueva" | "existente" | "reubicar" | "baja"
   categoryLabel?: string; // Custom symbology legend criterion e.g. "NUEVA (PROYECTADA)", "EXISTENTE", "FASE 2", "REUBICAR"
   color: string; // Hex color for the camera icon, FOV, and dynamic Symbology Legend
@@ -55,6 +56,7 @@ export interface NetworkAntenna {
   label: string;
   labelOffsetX?: number;
   labelOffsetY?: number;
+  labelRotation?: number; // label angle in degrees, independent of the equipment
   status: 'nueva' | 'existente';
   color: string;
   frequency: string; // e.g. "5 GHz / 450 Mbps"
@@ -70,6 +72,7 @@ export interface AudioAlarmDevice {
   label: string;
   labelOffsetX?: number;
   labelOffsetY?: number;
+  labelRotation?: number; // label angle in degrees, independent of the equipment
   status: 'nueva' | 'existente';
   color: string;
   powerDb?: number;
@@ -116,6 +119,7 @@ export interface ElectricFence {
   labelFontSize?: number;
   labelOffsetX?: number;
   labelOffsetY?: number;
+  labelRotation?: number; // label angle in degrees, independent of the equipment
   showLabel?: boolean;
   showWarningSigns?: boolean;
   mountingType?: FenceMountType;
