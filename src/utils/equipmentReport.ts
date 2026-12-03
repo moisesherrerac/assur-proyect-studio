@@ -14,7 +14,7 @@ export interface EquipmentRow {
 }
 const types: Record<string, string> = {
   'camera-dome': 'Cámara domo', 'camera-bullet': 'Cámara bullet', 'camera-ptz': 'Cámara PTZ',
-  'camera-fisheye': 'Cámara 360°', 'camera-lpr': 'Cámara LPR', 'antenna-ptp': 'Antena PTP',
+  'camera-fisheye': 'Cámara 360°', 'camera-panoramic-180': 'Cámara panorámica 180°', 'camera-lpr': 'Cámara LPR', 'antenna-ptp': 'Antena PTP',
   'antenna-omni': 'Antena omnidireccional', 'speaker-horn': 'Bocina IP', 'siren-strobe': 'Sirena con estrobo',
   'rack-cabinet': 'Gabinete / rack', 'pir-sensor': 'Sensor PIR', 'access-control': 'Control de acceso',
   'conduit-emt': 'Canalización EMT', 'conduit-pvc': 'Canalización PVC', 'utp-cat6': 'Cable UTP Cat 6',

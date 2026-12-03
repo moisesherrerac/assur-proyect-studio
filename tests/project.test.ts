@@ -111,7 +111,7 @@ test('legend follows added and removed equipment including sirens, racks and rou
   assert.ok(rows.some(r=>r.symbolKind==='siren'));
   assert.ok(rows.some(r=>r.symbolKind==='rack'));
   assert.ok(rows.some(r=>r.symbolKind==='wiring'));
-  assert.ok(rows.every(r=>r.count>0));assert.ok(!rows.some(r=>r.symbolKind==='bullet'));
+  assert.ok(rows.every(r=>r.count>0));assert.ok(!rows.some(r=>r.symbolKind==='camera-bullet'));
 });
 test('three fence supports retain distinct colors, patterns and symbols in saved projects and reports',()=>{
   assert.equal(new Set(FENCE_PROFILES.map(p=>p.color)).size,3);
@@ -199,4 +199,18 @@ test('rotated callouts match the visible label and preserve the angle in saved p
   const document = { ...example, cameras: [camera] };
   assert.deepEqual(validateProject(JSON.parse(JSON.stringify(document))).cameras[0], camera);
   assert.throws(() => validateProject({ ...document, cameras: [{ ...camera, labelRotation: '45' }] }));
+});
+
+test('camera models keep separate legend symbols and panoramic coverage stays at 180 degrees', async () => {
+  const { CAMERA_MODELS, cameraCoverageAngle } = await import('../src/utils/cameraModels');
+  const cameras = (Object.keys(CAMERA_MODELS) as Array<keyof typeof CAMERA_MODELS>).map((type, index) => ({
+    ...example.cameras[0], id: 'model-' + index, label: 'CN-0' + (index + 1), type,
+  }));
+  const project = validateProject(JSON.parse(JSON.stringify({ ...example, cameras })));
+  const rows = buildDynamicSymbology(project.cameras, [], [], [], 0).rows;
+  assert.equal(new Set(rows.map(row => row.symbolKind)).size, cameras.length);
+  const panorama = cameras.find(camera => camera.type === 'camera-panoramic-180')!;
+  assert.equal(cameraCoverageAngle({ ...panorama, fovAngle: 52 }), 180);
+  assert.equal(cameraCoverageAngle(cameras[0]), cameras[0].fovAngle);
+  assert.ok(buildEquipmentRows({ ...example, cameras }).some(row => row.type === 'Cámara panorámica 180°'));
 });

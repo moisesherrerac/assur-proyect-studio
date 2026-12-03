@@ -1,8 +1,8 @@
+import { CAMERA_MODELS, cameraCoverageAngle, isCameraModel } from '../utils/cameraModels';
 import React from 'react';
 import { distanceLabel } from '../utils/project';
 import {
   CameraDevice,
-  DeviceType,
   ElectricFence,
   NetworkAntenna,
   AudioAlarmDevice,
@@ -541,17 +541,21 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Tipo Símbolo
+                  Tipo de cámara
                 </label>
                 <select
+                  aria-label="Tipo de cámara"
                   value={currentCam.type}
-                  onChange={e => updateCamera({ type: e.target.value as DeviceType })}
+                  onChange={event => {
+                    const type = event.target.value;
+                    if (!isCameraModel(type)) return;
+                    const previousFixed = isCameraModel(currentCam.type) && CAMERA_MODELS[currentCam.type].fixedAngle !== null;
+                    const fovAngle = cameraCoverageAngle({ type, fovAngle: previousFixed ? 52 : currentCam.fovAngle });
+                    updateCamera({ type, fovAngle });
+                  }}
                   className="w-full bg-stone-50 border border-stone-300 rounded-lg px-2 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none cursor-pointer"
                 >
-                  <option value="camera-bullet">Cámara Bullet</option>
-                  <option value="camera-ptz">Domo PTZ 360°</option>
-                  <option value="camera-dome">Domo Fijo</option>
-                  <option value="camera-lpr">Cámara LPR</option>
+                  {Object.entries(CAMERA_MODELS).map(([type, model]) => <option key={type} value={type}>{model.name}</option>)}
                 </select>
               </div>
             </div>
@@ -583,7 +587,9 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
                 />
               </div>
 
-              {currentCam.type !== 'camera-ptz' && (
+              {isCameraModel(currentCam.type) && CAMERA_MODELS[currentCam.type].fixedAngle !== null ? (
+                <p className="text-[11px] text-slate-600">Apertura fija de {cameraCoverageAngle(currentCam)}°</p>
+              ) : (
                 <div>
                   <div className="flex justify-between text-[11px] text-slate-600 mb-1">
                     <span>Ángulo de Apertura</span>

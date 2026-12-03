@@ -1,3 +1,4 @@
+import { CAMERA_MODELS } from './cameraModels';
 import type { ProjectMetadata } from '../types/cad';
 
 export const nextLabel = (prefix: string, items: { label: string }[]) => {
@@ -33,7 +34,7 @@ export function validateProject(value: unknown): any {
       if (key !== 'annotations' && typeof item.label !== 'string') fail();
       if (key === 'annotations' && typeof item.text !== 'string') fail();
       const allowed: Record<string, string[]> = {
-        cameras: ['camera-dome','camera-bullet','camera-ptz','camera-fisheye','camera-lpr'],
+        cameras: Object.keys(CAMERA_MODELS),
         antennas: ['antenna-ptp','antenna-omni'],
         audioAlarms: ['speaker-horn','siren-strobe','rack-cabinet','pir-sensor','access-control'],
         structures: ['building','perimeter','wall','road']

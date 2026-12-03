@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Disc,
   ScanLine,
+  Aperture,
   RotateCw,
   Compass
 } from 'lucide-react';
@@ -311,7 +312,7 @@ export const LeftToolPalette: React.FC<LeftToolPaletteProps> = ({
           </button>
 
           {cameraMenuOpen && (
-            <div className="tool-rail-popover absolute left-full top-0 ml-2 w-48 bg-white rounded-xl shadow-xl border border-stone-200 p-1.5 z-50 flex flex-col gap-1 text-xs">
+            <div className="tool-rail-popover absolute left-full top-0 ml-2 w-56 bg-white rounded-xl shadow-xl border border-stone-200 p-1.5 z-50 flex flex-col gap-1 text-xs">
               <div className="text-[11px] font-bold text-slate-700 px-2 py-1 border-b border-stone-100">
                 Modelos de Cámara
               </div>
@@ -358,6 +359,17 @@ export const LeftToolPalette: React.FC<LeftToolPaletteProps> = ({
               >
                 <Disc className="w-4 h-4 text-emerald-600" />
                 <span>Fisheye 360°</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTool('camera-panoramic-180');
+                  setCameraMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-stone-100 text-slate-700 cursor-pointer"
+              >
+                <Aperture className="w-4 h-4 text-indigo-600" />
+                <span>Cámara panorámica 180°</span>
               </button>
               <button
                 type="button"

@@ -1,8 +1,8 @@
+import { cameraCoverageAngle, isCameraModel, type CameraModel } from '../utils/cameraModels';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   ActiveTool,
   CameraDevice,
-  DeviceType,
   ElectricFence,
   FencePoint,
   NetworkAntenna,
@@ -362,6 +362,60 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
     ctx.restore();
   };
+
+  const drawCameraSymbol = (
+    ctx: CanvasRenderingContext2D, type: CameraModel, color: string, scale = 1
+  ) => {
+    if (type === 'camera-bullet') { drawBulletCameraSymbol(ctx, color, scale); return; }
+    if (type === 'camera-ptz') { drawPtzDomeSymbol(ctx, color, scale); return; }
+
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (type === 'camera-dome' || type === 'camera-fisheye') {
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    } else if (type === 'camera-panoramic-180') {
+      ctx.arc(0, 0, 12, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+    } else {
+      ctx.roundRect(-11, -9, 22, 18, 2);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    const lens = (x: number, y: number, radius: number) => {
+      ctx.beginPath();
+      ctx.fillStyle = '#0f172a';
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    };
+    switch (type) {
+      case 'camera-dome': lens(4, 0, 4); break;
+      case 'camera-fisheye':
+        lens(0, 0, 6);
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'camera-panoramic-180':
+        lens(4, -5, 2); lens(7, 0, 2); lens(4, 5, 2);
+        break;
+      case 'camera-lpr':
+        lens(-4, 0, 3.5);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(2, -4, 5, 2);
+        ctx.fillRect(2, 1, 5, 2);
+        break;
+    }
+    ctx.restore();
+  };
+
 
   // Helper to draw a 2D CAD Horn Speaker (Bocina de Audio) symbol
   const drawSpeakerHornSymbol = (
@@ -1099,7 +1153,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           const range = cam.range || 85;
           const rad = (cam.rotation * Math.PI) / 180;
 
-          if (cam.type === 'camera-ptz' || cam.type === 'camera-fisheye') {
+          const aperture = cameraCoverageAngle(cam);
+          if (aperture === 360) {
             ctx.save();
             ctx.translate(cam.x, cam.y);
 
@@ -1129,7 +1184,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
             ctx.restore();
           } else {
-            const halfAngle = ((cam.fovAngle || 52) / 2) * (Math.PI / 180);
+            const halfAngle = aperture * Math.PI / 360;
 
             ctx.fillStyle = `${camColor}28`;
             ctx.strokeStyle = camColor;
@@ -1181,11 +1236,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           ctx.stroke();
         }
 
-        if (cam.type === 'camera-ptz' || cam.type === 'camera-fisheye') {
-          drawPtzDomeSymbol(ctx, camColor, 1.15);
-        } else {
-          drawBulletCameraSymbol(ctx, camColor, 1.15);
-        }
+        drawCameraSymbol(ctx, isCameraModel(cam.type) ? cam.type : 'camera-bullet', camColor, 1.15);
 
         ctx.restore();
 
@@ -1548,10 +1599,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           (cx, cy) => {
             ctx.save();
             ctx.translate(cx, cy);
-            if (row.symbolKind === 'ptz') {
-              drawPtzDomeSymbol(ctx, row.color, 1.0);
-            } else if (row.symbolKind === 'bullet' || row.symbolKind === 'dome') {
-              drawBulletCameraSymbol(ctx, row.color, 1.05);
+            if (isCameraModel(row.symbolKind)) {
+              drawCameraSymbol(ctx, row.symbolKind, row.color);
             } else if (row.symbolKind === 'speaker') {
               drawSpeakerHornSymbol(ctx, row.color, 0.95, false);
             } else if (row.symbolKind === 'antenna') {
@@ -2046,11 +2095,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
 
       // Placing Cameras One-by-One with Active Color & Criterion Preset + Snap-to-Grid!
       if (activeTool.startsWith('camera-')) {
-        const isPtz = activeTool === 'camera-ptz';
-        const camType: DeviceType =
-          activeTool === 'camera-bullet-new' || activeTool === 'camera-bullet-existing'
-            ? 'camera-bullet'
-            : (activeTool as DeviceType);
+        const camType = isCameraModel(activeTool) ? activeTool : 'camera-bullet';
+        const isPtz = camType === 'camera-ptz';
 
         const prefix = isPtz ? 'PTZ' : cameraPreset.prefix || 'CN';
         const code = nextLabel(prefix, cameras);
@@ -2061,7 +2107,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           x: snappedPt.x,
           y: snappedPt.y,
           rotation: 30,
-          fovAngle: isPtz ? 360 : 52,
+          fovAngle: cameraCoverageAngle({ type: camType, fovAngle: 52 }),
           range: isPtz ? 78 : 88,
           label: code,
           labelOffsetX: -46,
@@ -2069,7 +2115,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           status: cameraPreset.status,
           categoryLabel: cameraPreset.categoryLabel,
           color: cameraPreset.color,
-          resolution: '4MP UltraHD',
+          resolution: camType === 'camera-panoramic-180' ? undefined : '4MP UltraHD',
           heightMeters: 4.5
         };
         setCameras(prev => [...prev, newCam]);

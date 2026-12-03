@@ -1,3 +1,4 @@
+import { CAMERA_MODELS, isCameraModel, type CameraModel } from './cameraModels';
 import {
   CameraDevice,
   AudioAlarmDevice,
@@ -9,7 +10,7 @@ import { fenceProfile } from './fences';
 
 export interface DynamicSymbologyRow {
   id: string;
-  symbolKind: 'bullet' | 'ptz' | 'dome' | 'speaker' | 'siren' | 'antenna' | 'fence' | 'structure' | 'rack' | 'wiring';
+  symbolKind: CameraModel | 'speaker' | 'siren' | 'antenna' | 'fence' | 'structure' | 'rack' | 'wiring';
   title: string;
   subtitle: string;
   color: string;
@@ -86,7 +87,7 @@ export function buildDynamicSymbology(
   const camGroups = new Map<
     string,
     {
-      symbolKind: 'bullet' | 'ptz' | 'dome';
+      symbolKind: CameraModel;
       title: string;
       subtitle: string;
       color: string;
@@ -96,17 +97,9 @@ export function buildDynamicSymbology(
   >();
 
   cameras.forEach(cam => {
-    const isPtz = cam.type === 'camera-ptz' || cam.type === 'camera-fisheye';
-    const isDome = cam.type === 'camera-dome';
-    const symbolKind: 'bullet' | 'ptz' | 'dome' = isPtz ? 'ptz' : isDome ? 'dome' : 'bullet';
-
-    const title = cam.type === 'camera-fisheye' ? 'CÁMARA 360° FISHEYE' : isPtz
-      ? 'DOMO PTZ 360°'
-      : isDome
-      ? 'CÁMARA DOMO FIJA'
-      : cam.type === 'camera-lpr'
-      ? 'CÁMARA LPR'
-      : 'CÁMARA BULLET';
+    if (!isCameraModel(cam.type)) return;
+    const symbolKind = cam.type;
+    const title = CAMERA_MODELS[cam.type].name.toUpperCase();
 
     const subtitle = getCameraDefaultCriterion(cam);
     const color = (cam.color || '#0284c7').toLowerCase();
