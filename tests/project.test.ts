@@ -214,3 +214,12 @@ test('camera models keep separate legend symbols and panoramic coverage stays at
   assert.equal(cameraCoverageAngle(cameras[0]), cameras[0].fovAngle);
   assert.ok(buildEquipmentRows({ ...example, cameras }).some(row => row.type === 'Cámara panorámica 180°'));
 });
+
+test('point-to-point and omnidirectional antennas have their own legend symbols', () => {
+  const antenna = example.antennas[0];
+  const rows = buildDynamicSymbology([], [], [
+    { ...antenna, type: 'antenna-ptp' },
+    { ...antenna, id: 'omni', type: 'antenna-omni' },
+  ], [], 0).rows;
+  assert.deepEqual(rows.map(row => row.symbolKind), ['antenna-ptp', 'antenna-omni']);
+});

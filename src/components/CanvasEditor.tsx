@@ -363,6 +363,47 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
     ctx.restore();
   };
 
+  const drawAntennaSymbol = (
+    ctx: CanvasRenderingContext2D, type: NetworkAntenna['type'], color: string
+  ) => {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (type === 'antenna-ptp') {
+      ctx.rect(-4, -11, 8, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(-10, 0);
+      ctx.moveTo(-10, -5);
+      ctx.lineTo(-10, 5);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(1, -7);
+      ctx.lineTo(1, 7);
+      ctx.stroke();
+    } else {
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      for (const radius of [7, 12]) {
+        ctx.moveTo(radius * Math.cos(-0.8), radius * Math.sin(-0.8));
+        ctx.arc(0, 0, radius, -0.8, 0.8);
+        ctx.moveTo(radius * Math.cos(Math.PI - 0.8), radius * Math.sin(Math.PI - 0.8));
+        ctx.arc(0, 0, radius, Math.PI - 0.8, Math.PI + 0.8);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
   const drawCameraSymbol = (
     ctx: CanvasRenderingContext2D, type: CameraModel, color: string, scale = 1
   ) => {
@@ -1069,14 +1110,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
           ctx.save();
           ctx.translate(ant.x, ant.y);
           ctx.rotate(rad);
-          ctx.fillStyle = ant.color || '#2563eb';
-          ctx.strokeStyle = '#000000';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 10, -Math.PI / 2, Math.PI / 2);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          drawAntennaSymbol(ctx, ant.type, ant.color || '#2563eb');
           ctx.restore();
         });
       }
@@ -1603,15 +1637,8 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
               drawCameraSymbol(ctx, row.symbolKind, row.color);
             } else if (row.symbolKind === 'speaker') {
               drawSpeakerHornSymbol(ctx, row.color, 0.95, false);
-            } else if (row.symbolKind === 'antenna') {
-              ctx.fillStyle = row.color;
-              ctx.strokeStyle = '#000000';
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.arc(0, 0, 9, -Math.PI / 2, Math.PI / 2);
-              ctx.closePath();
-              ctx.fill();
-              ctx.stroke();
+            } else if (row.symbolKind === 'antenna-ptp' || row.symbolKind === 'antenna-omni') {
+              drawAntennaSymbol(ctx, row.symbolKind, row.color);
             } else if (row.symbolKind === 'fence') {
               drawFencePath(ctx,[{x:-20,y:0},{x:20,y:0}],{mountingType:row.fenceMountingType,color:row.color});
             } else if (row.symbolKind === 'wiring') {

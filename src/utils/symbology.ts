@@ -10,7 +10,7 @@ import { fenceProfile } from './fences';
 
 export interface DynamicSymbologyRow {
   id: string;
-  symbolKind: CameraModel | 'speaker' | 'siren' | 'antenna' | 'fence' | 'structure' | 'rack' | 'wiring';
+  symbolKind: CameraModel | 'speaker' | 'siren' | NetworkAntenna['type'] | 'fence' | 'structure' | 'rack' | 'wiring';
   title: string;
   subtitle: string;
   color: string;
@@ -166,7 +166,7 @@ export function buildDynamicSymbology(
   for (const type of ['antenna-ptp','antenna-omni'] as const) {
     const placed=antennas.filter(a=>a.type===type);
     if (!placed.length) continue;
-    rows.push({id:`sym-${type}`,symbolKind:'antenna',title:type==='antenna-ptp'?'ANTENA PTP':'ANTENA OMNIDIRECCIONAL',
+    rows.push({id:`sym-${type}`,symbolKind:type,title:type==='antenna-ptp'?'ANTENA PTP':'ANTENA OMNIDIRECCIONAL',
       subtitle:'ENLACE DE RED',color:placed[0].color||'#2563eb',count:placed.length,codePrefix:'ANT-##'});
     codeSummaryMap.set('ANT-##','ANTENA DE RED');
   }
