@@ -1589,7 +1589,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
         antennas,
         fences,
         structures.length,
-        cameraPreset, wiring, metadata.cameraLegendOverrides
+        cameraPreset, wiring, metadata.cameraLegendOverrides, metadata.hiddenLegendRowIds
       );
 
       // Adapt row height if many distinct camera colors/criteria are added
@@ -1669,7 +1669,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
       });
 
       if (!dynamicRows.length) {
-        ctx.fillStyle=subInkColor;ctx.font='11px sans-serif';ctx.textAlign='left';ctx.fillText('SIN ELEMENTOS INCORPORADOS',sideX+14,curY+20);curY+=32;
+        ctx.fillStyle=subInkColor;ctx.font='11px sans-serif';ctx.textAlign='left';ctx.fillText('SIN ÍTEMS VISIBLES EN LA SIMBOLOGÍA',sideX+14,curY+20);curY+=32;
       }
       curY += 12;
 
@@ -1685,7 +1685,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
       const totY = curY + Math.max(1, codeSummaryLines.slice(0, 3).length) * 16 + 4;
       ctx.font = 'bold 12px "Chakra Petch", monospace';
       ctx.fillText(
-        dynamicRows.length ? `TOTAL: ${dynamicRows.reduce((sum,row)=>sum+row.count,0)} ELEMENTOS` : '',
+        dynamicRows.length ? `TOTAL: ${dynamicRows.reduce((sum,row)=>sum+row.count,0)} EN SIMBOLOGÍA` : '',
         sideX + 14,
         totY
       );

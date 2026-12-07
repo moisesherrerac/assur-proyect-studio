@@ -73,6 +73,9 @@ export function validateProject(value: unknown): any {
     r && typeof r === 'object' && typeof r.text === 'string' &&
     Object.keys(r).every(k => ['text', 'bold', 'italic', 'underline'].includes(k)) &&
     ['bold', 'italic', 'underline'].every(k => r[k] === undefined || typeof r[k] === 'boolean')))) fail();
+  const hiddenRows = m.hiddenLegendRowIds;
+  if (hiddenRows !== undefined && (!Array.isArray(hiddenRows) ||
+    !hiddenRows.every((id: unknown) => typeof id === 'string' && id.startsWith('sym-')))) fail();
   const overrides = m.cameraLegendOverrides;
   if (overrides !== undefined) {
     if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) fail();
@@ -85,7 +88,7 @@ export function validateProject(value: unknown): any {
   }
   if (m.metersPerUnit != null && (!finite(m.metersPerUnit) || m.metersPerUnit <= 0)) fail();
   for (const [key, v] of Object.entries(m)) {
-    if (!['northAngle', 'metersPerUnit', 'projectNotes', 'projectNotesRich', 'cameraLegendOverrides'].includes(key) && typeof v !== 'string' && v != null) fail();
+    if (!['northAngle', 'metersPerUnit', 'projectNotes', 'projectNotesRich', 'cameraLegendOverrides', 'hiddenLegendRowIds'].includes(key) && typeof v !== 'string' && v != null) fail();
   }
   for (const key of ['rawImageSrc', 'cadBackgroundImageUrl']) {
     if (d[key] != null && (typeof d[key] !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(d[key]))) fail();

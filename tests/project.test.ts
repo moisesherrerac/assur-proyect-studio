@@ -245,3 +245,21 @@ test('camera legend edits follow their group and leave the actual inventory unch
     ...example, metadata: { ...example.metadata, cameraLegendOverrides: { [group.key]: { count: -1 } } },
   }));
 });
+
+test('hidden legend rows are omitted from the sheet and code summary without removing equipment', () => {
+  const build = (hidden: string[] = [], audio = example.audioAlarms) =>
+    buildDynamicSymbology(example.cameras, audio, example.antennas, example.fences, 0, undefined, [], undefined, hidden);
+  const full = build();
+  const camera = full.rows.find(row => row.codePrefix === 'CN-##')!;
+  const speaker = full.rows.find(row => row.symbolKind === 'speaker')!;
+  const document = validateProject(JSON.parse(JSON.stringify({
+    ...example, metadata: { ...example.metadata, hiddenLegendRowIds: [camera.id, speaker.id, 'sym-antenna-ptp'] },
+  })));
+  const extraSpeaker = { ...example.audioAlarms.find(device => device.type === 'speaker-horn')!, id: 'new-speaker', color: '#123456' };
+  const visible = build(document.metadata.hiddenLegendRowIds, [extraSpeaker, ...example.audioAlarms]);
+  assert.ok(!visible.rows.some(row => document.metadata.hiddenLegendRowIds.includes(row.id)));
+  assert.equal(visible.rows.find(row => row.symbolKind === 'speaker')?.color, '#123456');
+  assert.ok(!visible.codeSummaryLines.some(line => /^(CN|ANT)-##/.test(line)));
+  assert.ok(build().rows.some(row => row.id === camera.id));
+  assert.equal(document.cameras.length, example.cameras.length);
+});

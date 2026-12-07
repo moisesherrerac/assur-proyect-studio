@@ -203,6 +203,7 @@ export interface CameraLegendOverride {
 }
 
 export interface ProjectMetadata {
+  hiddenLegendRowIds?: string[];
   cameraLegendOverrides?: Record<string, CameraLegendOverride>;
   metersPerUnit?: number;
   projectName: string;

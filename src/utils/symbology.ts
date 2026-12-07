@@ -77,12 +77,14 @@ export function buildDynamicSymbology(
   structuresCount: number,
   activePreset?: CameraInsertionPreset,
   wiring: WiringRoute[] = [],
-  overrides?: Readonly<Record<string, CameraLegendOverride>>
+  overrides?: Readonly<Record<string, CameraLegendOverride>>,
+  hiddenRowIds: readonly string[] = []
 ): {
   rows: DynamicSymbologyRow[];
   codeSummaryLines: string[];
 } {
   const rows: DynamicSymbologyRow[] = [];
+  const hidden = new Set(hiddenRowIds);
   const codeSummaryMap = new Map<string, string>();
 
   // 1. Group placed cameras by (symbolKind + color + criterion)
@@ -123,6 +125,7 @@ export function buildDynamicSymbology(
       });
     }
 
+    if (hidden.has(`sym-cam-${key}`)) return;
     const code = `${prefixMatch}-##`;
     const description = `${overrides?.[key]?.title || title} ${subtitle}`;
     const previous = codeSummaryMap.get(code);
@@ -150,9 +153,10 @@ export function buildDynamicSymbology(
       if (prev) prev.count += 1;
       else spkByColor.set(c, { color: s.color || '#eab308', count: 1 });
     });
-    Array.from(spkByColor.values()).forEach((grp, idx) => {
+    for (const [color, grp] of spkByColor) {
+      const id = `sym-spk-${color}`;
       rows.push({
-        id: `sym-spk-${idx}`,
+        id,
         symbolKind: 'speaker',
         title: 'BOCINA DE AUDIO IP',
         subtitle: 'ALTAVOZ DISUASIVO',
@@ -160,8 +164,8 @@ export function buildDynamicSymbology(
         count: grp.count,
         codePrefix: 'BO-##'
       });
-    });
-    codeSummaryMap.set('BO-##', 'BOCINA DE AUDIO IP');
+      if (!hidden.has(id)) codeSummaryMap.set('BO-##', 'BOCINA DE AUDIO IP');
+    }
   }
 
   // 3. Optional Antennas or Electric Fences if present
@@ -170,7 +174,7 @@ export function buildDynamicSymbology(
     if (!placed.length) continue;
     rows.push({id:`sym-${type}`,symbolKind:type,title:type==='antenna-ptp'?'ANTENA PTP':'ANTENA OMNIDIRECCIONAL',
       subtitle:'ENLACE DE RED',color:placed[0].color||'#2563eb',count:placed.length,codePrefix:'ANT-##'});
-    codeSummaryMap.set('ANT-##','ANTENA DE RED');
+    if (!hidden.has(`sym-${type}`)) codeSummaryMap.set('ANT-##','ANTENA DE RED');
   }
 
   for (const kind of [undefined, 'madera', 'metal', 'muro'] as const) {
@@ -202,5 +206,5 @@ export function buildDynamicSymbology(
     .slice(0, 4)
     .map(([code, desc]) => `${code} : ${desc}`);
 
-  return { rows, codeSummaryLines };
+  return { rows: rows.filter(row => !hidden.has(row.id)), codeSummaryLines };
 }

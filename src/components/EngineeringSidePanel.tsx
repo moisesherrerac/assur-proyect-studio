@@ -71,6 +71,18 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
   );
 
 
+  const hiddenRows = new Set(metadata.hiddenLegendRowIds);
+  const visibleRowCount = dynamicSymRows.filter(row => !hiddenRows.has(row.id)).length;
+
+  const setLegendRowHidden = (id: string, hidden: boolean) => {
+    setMetadata(prev => {
+      const ids = new Set(prev.hiddenLegendRowIds);
+      if (hidden) ids.add(id);
+      else ids.delete(id);
+      return { ...prev, hiddenLegendRowIds: ids.size ? [...ids] : undefined };
+    });
+  };
+
   const updateCameraLegend = (key: string, change?: CameraLegendOverride) => {
     setMetadata(prev => {
       const overrides = { ...prev.cameraLegendOverrides };
@@ -152,7 +164,7 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
                   : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              Simbología ({dynamicSymRows.length})
+              Simbología ({visibleRowCount})
             </button>
             <button
               onClick={() => setActiveTab('notas')}
@@ -350,9 +362,23 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
                 </div>
 
                 <div className="space-y-2 text-[11px]">
-                  <p className="text-slate-600">Los cambios se aplican a la leyenda del plano y del PDF. Deja un campo vacío para usar su valor automático.</p>
+                  <p className="text-slate-600">Puedes ocultar filas de la leyenda del plano y del PDF. Deja un campo vacío para usar su valor automático.</p>
                   {dynamicSymRows.length === 0 && <p className="text-slate-600">Agrega equipos al plano para ver su simbología.</p>}
                   {dynamicSymRows.map(row => {
+                    if (hiddenRows.has(row.id)) {
+                      return (
+                        <div key={row.id} className="flex items-center justify-between gap-2 border-b border-stone-200 py-2">
+                          <div className="min-w-0">
+                            <div className="break-words font-semibold text-slate-700">{row.title}</div>
+                            <div className="text-slate-600">{row.subtitle} · Oculta</div>
+                          </div>
+                          <button type="button" className="action-button" onClick={() => setLegendRowHidden(row.id, false)}>Mostrar</button>
+                        </div>
+                      );
+                    }
+                    const hideButton = (
+                      <button type="button" className="action-button" onClick={() => setLegendRowHidden(row.id, true)}>Ocultar</button>
+                    );
                     const group = row.cameraGroup;
                     if (group) {
                       const override = metadata.cameraLegendOverrides?.[group.key];
@@ -386,7 +412,10 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
                                 onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
                             </label>
                           </div>
+                          <div className="flex flex-wrap gap-2">
+                          {hideButton}
                           {override && <button type="button" className="action-button" onClick={() => updateCameraLegend(group.key)}>Restablecer valores</button>}
+                          </div>
                         </fieldset>
                       );
                     }
@@ -406,9 +435,10 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
                           <div className="text-[10px] text-slate-500 truncate">{row.subtitle}</div>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-slate-900 ml-2 tabular-nums">
-                        {row.count}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-mono font-bold text-slate-900 tabular-nums">{row.count}</span>
+                        {hideButton}
+                      </div>
                     </div>
                     );
                   })}
