@@ -223,3 +223,25 @@ test('point-to-point and omnidirectional antennas have their own legend symbols'
   ], [], 0).rows;
   assert.deepEqual(rows.map(row => row.symbolKind), ['antenna-ptp', 'antenna-omni']);
 });
+
+test('camera legend edits follow their group and leave the actual inventory unchanged', () => {
+  const build = (cameras: typeof example.cameras, overrides?: Record<string, { title?: string; count?: number }>) =>
+    buildDynamicSymbology(cameras, [], [], [], 0, undefined, [], overrides);
+  const initial = build(example.cameras);
+  const group = initial.rows[0].cameraGroup!;
+  const overrides = { [group.key]: { title: 'Acceso principal', count: 12 } };
+  const saved = validateProject(JSON.parse(JSON.stringify({
+    ...example, metadata: { ...example.metadata, cameraLegendOverrides: overrides },
+  })));
+  const reordered = build([...example.cameras].reverse(), saved.metadata.cameraLegendOverrides);
+  const edited = reordered.rows.find(row => row.id === initial.rows[0].id)!;
+  assert.equal(edited.title, 'Acceso principal');
+  assert.equal(edited.count, 12);
+  assert.equal(edited.cameraGroup?.count, group.count);
+  assert.equal(saved.cameras.length, example.cameras.length);
+  assert.equal(build(example.cameras).rows[0].count, group.count);
+  assert.equal(build([], overrides).rows.length, 0);
+  assert.throws(() => validateProject({
+    ...example, metadata: { ...example.metadata, cameraLegendOverrides: { [group.key]: { count: -1 } } },
+  }));
+});

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   CameraDevice,
+  CameraLegendOverride,
   ElectricFence,
   NetworkAntenna,
   AudioAlarmDevice,
@@ -66,9 +67,19 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
     antennas,
     fences,
     structuresCount,
-    cameraPreset, wiring
+    cameraPreset, wiring, metadata.cameraLegendOverrides
   );
 
+
+  const updateCameraLegend = (key: string, change?: CameraLegendOverride) => {
+    setMetadata(prev => {
+      const overrides = { ...prev.cameraLegendOverrides };
+      const next = change ? { ...overrides[key], ...change } : undefined;
+      if (next?.title || next?.count !== undefined) overrides[key] = next;
+      else delete overrides[key];
+      return { ...prev, cameraLegendOverrides: Object.keys(overrides).length ? overrides : undefined };
+    });
+  };
 
   return (
     <div
@@ -339,7 +350,48 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
                 </div>
 
                 <div className="space-y-2 text-[11px]">
-                  {dynamicSymRows.map(row => (
+                  <p className="text-slate-600">Los cambios se aplican a la leyenda del plano y del PDF. Deja un campo vacío para usar su valor automático.</p>
+                  {dynamicSymRows.length === 0 && <p className="text-slate-600">Agrega equipos al plano para ver su simbología.</p>}
+                  {dynamicSymRows.map(row => {
+                    const group = row.cameraGroup;
+                    if (group) {
+                      const override = metadata.cameraLegendOverrides?.[group.key];
+                      return (
+                        <fieldset key={row.id} className="space-y-2 border-b border-stone-200 pb-3">
+                          <legend className="font-bold text-slate-800">
+                            <span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm border border-black/20" style={{ backgroundColor: row.color }} />
+                            {group.title}
+                          </legend>
+                          <div className="text-slate-600">{row.subtitle} · En el plano: {group.count}</div>
+                          <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2">
+                            <label>Nombre
+                              <input className="form-control" type="text" maxLength={80} placeholder={group.title}
+                                defaultValue={override?.title ?? ''}
+                                key={override?.title ?? ''}
+                                onBlur={event => updateCameraLegend(group.key, { title: event.target.value.trim() || undefined })}
+                                onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+                            </label>
+                            <label>Cantidad
+                              <input className="form-control" type="number" min={1} max={9999} step={1} placeholder={String(group.count)}
+                                defaultValue={override?.count ?? ''}
+                                key={override?.count ?? ''}
+                                onBlur={event => {
+                                  const input = event.currentTarget;
+                                  if (!input.validity.valid) {
+                                    input.value = String(override?.count ?? '');
+                                    return;
+                                  }
+                                  updateCameraLegend(group.key, { count: input.value === '' ? undefined : input.valueAsNumber });
+                                }}
+                                onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+                            </label>
+                          </div>
+                          {override && <button type="button" className="action-button" onClick={() => updateCameraLegend(group.key)}>Restablecer valores</button>}
+                        </fieldset>
+                      );
+                    }
+                    return (
+
                     <div
                       key={row.id}
                       className="flex justify-between items-center py-1 border-b border-stone-200/60 last:border-0"
@@ -358,7 +410,8 @@ export const EngineeringSidePanel: React.FC<EngineeringSidePanelProps> = ({
                         {row.count}
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -4,7 +4,7 @@ import {
   AudioAlarmDevice,
   NetworkAntenna,
   ElectricFence,
-  CameraInsertionPreset, WiringRoute, FenceMountType
+  CameraInsertionPreset, WiringRoute, FenceMountType, CameraLegendOverride
 } from '../types/cad';
 import { fenceProfile } from './fences';
 
@@ -17,6 +17,7 @@ export interface DynamicSymbologyRow {
   count: number;
   codePrefix: string;
   fenceMountingType?: FenceMountType;
+  cameraGroup?: { key: string; title: string; count: number };
 }
 
 export const CAMERA_CRITERIA_PRESETS: CameraInsertionPreset[] = [
@@ -75,7 +76,8 @@ export function buildDynamicSymbology(
   fences: ElectricFence[],
   structuresCount: number,
   activePreset?: CameraInsertionPreset,
-  wiring: WiringRoute[] = []
+  wiring: WiringRoute[] = [],
+  overrides?: Readonly<Record<string, CameraLegendOverride>>
 ): {
   rows: DynamicSymbologyRow[];
   codeSummaryLines: string[];
@@ -103,7 +105,7 @@ export function buildDynamicSymbology(
 
     const subtitle = getCameraDefaultCriterion(cam);
     const color = (cam.color || '#0284c7').toLowerCase();
-    const key = `${cam.type}__${color}__${subtitle}`;
+    const key = JSON.stringify([cam.type, color, subtitle]);
 
     const prefixMatch = cam.label.split('-')[0] || (cam.status === 'existente' ? 'CE' : 'CN');
 
@@ -121,20 +123,20 @@ export function buildDynamicSymbology(
       });
     }
 
-    codeSummaryMap.set(`${prefixMatch}-##`, `${title} ${subtitle}`);
+    const code = `${prefixMatch}-##`;
+    const description = `${overrides?.[key]?.title || title} ${subtitle}`;
+    const previous = codeSummaryMap.get(code);
+    codeSummaryMap.set(code, previous && previous !== description ? 'VARIOS TIPOS DE CÁMARA' : description);
   });
 
-  if (camGroups.size > 0) {
-    Array.from(camGroups.values()).forEach((grp, idx) => {
-      rows.push({
-        id: `sym-cam-${idx}`,
-        symbolKind: grp.symbolKind,
-        title: grp.title,
-        subtitle: grp.subtitle,
-        color: grp.color,
-        count: grp.count,
-        codePrefix: grp.codePrefix
-      });
+  for (const [key, group] of camGroups) {
+    const override = overrides?.[key];
+    rows.push({
+      ...group,
+      id: `sym-cam-${key}`,
+      title: override?.title || group.title,
+      count: override?.count ?? group.count,
+      cameraGroup: { key, title: group.title, count: group.count },
     });
   }
 

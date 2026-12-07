@@ -73,9 +73,19 @@ export function validateProject(value: unknown): any {
     r && typeof r === 'object' && typeof r.text === 'string' &&
     Object.keys(r).every(k => ['text', 'bold', 'italic', 'underline'].includes(k)) &&
     ['bold', 'italic', 'underline'].every(k => r[k] === undefined || typeof r[k] === 'boolean')))) fail();
+  const overrides = m.cameraLegendOverrides;
+  if (overrides !== undefined) {
+    if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) fail();
+    for (const [key, value] of Object.entries(overrides)) {
+      const row = value as { title?: unknown; count?: unknown } | null;
+      if (!key.startsWith('[') || !row || typeof row !== 'object' || Array.isArray(row)) fail();
+      if (row!.title !== undefined && (typeof row!.title !== 'string' || !row!.title.trim() || row!.title.length > 80)) fail();
+      if (row!.count !== undefined && (typeof row!.count !== 'number' || !Number.isInteger(row!.count) || row!.count < 1 || row!.count > 9999)) fail();
+    }
+  }
   if (m.metersPerUnit != null && (!finite(m.metersPerUnit) || m.metersPerUnit <= 0)) fail();
   for (const [key, v] of Object.entries(m)) {
-    if (!['northAngle', 'metersPerUnit', 'projectNotes', 'projectNotesRich'].includes(key) && typeof v !== 'string' && v != null) fail();
+    if (!['northAngle', 'metersPerUnit', 'projectNotes', 'projectNotesRich', 'cameraLegendOverrides'].includes(key) && typeof v !== 'string' && v != null) fail();
   }
   for (const key of ['rawImageSrc', 'cadBackgroundImageUrl']) {
     if (d[key] != null && (typeof d[key] !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(d[key]))) fail();

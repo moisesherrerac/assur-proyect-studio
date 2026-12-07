@@ -197,7 +197,13 @@ export interface ProjectNoteRun {
   underline?: boolean;
 }
 
+export interface CameraLegendOverride {
+  title?: string;
+  count?: number;
+}
+
 export interface ProjectMetadata {
+  cameraLegendOverrides?: Record<string, CameraLegendOverride>;
   metersPerUnit?: number;
   projectName: string;
   clientName: string;

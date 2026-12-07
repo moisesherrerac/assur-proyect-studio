@@ -1589,7 +1589,7 @@ export const CanvasEditor: React.FC<CanvasEditorProps> = ({
         antennas,
         fences,
         structures.length,
-        cameraPreset, wiring
+        cameraPreset, wiring, metadata.cameraLegendOverrides
       );
 
       // Adapt row height if many distinct camera colors/criteria are added
